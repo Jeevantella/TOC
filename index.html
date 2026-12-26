@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lexical Analyzer using Finite Automata</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">BCS503 · THEORY OF COMPUTATION · ASSIGNMENT 2</p>
+      <h1>Lexical Analyzer <span>using Finite Automata</span></h1>
+      <p class="subtitle">A DFA-based scanner that converts source code into tokens.</p>
+    </div>
+    <div class="pill">DFA IMPLEMENTATION</div>
+  </header>
+
+  <main class="container">
+    <section class="panel editor-panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / INPUT</p><h2>Source code</h2></div>
+        <div class="actions">
+          <button class="secondary" id="loadSample">Load sample</button>
+          <button class="secondary" id="clear">Clear</button>
+        </div>
+      </div>
+      <textarea id="sourceCode" spellcheck="false" aria-label="Source code input">int total = 25;
+float average = total / 2.0;
+
+// Calculate the result
+if (average >= 10.5 && total != 0) {
+    total = total + 5;
+}</textarea>
+      <div class="editor-footer">
+        <span id="charCount">0 characters</span>
+        <button id="analyze" class="primary">▶ Analyze source code</button>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat-card"><span>Total tokens</span><strong id="totalTokens">0</strong></div>
+      <div class="stat-card"><span>Keywords</span><strong id="keywordCount">0</strong><small class="stat-sub">int, float, if, else, while</small></div>
+      <div class="stat-card"><span>Identifiers</span><strong id="identifierCount">0</strong><small class="stat-sub">Variables &amp; names</small></div>
+      <div class="stat-card"><span>Constants</span><strong id="constantCount">0</strong><small class="stat-sub">Int, decimal, string, char</small></div>
+      <div class="stat-card"><span>Operators</span><strong id="operatorCount">0</strong><small class="stat-sub">Arith, rel, logical, assign</small></div>
+      <div class="stat-card"><span>Separators</span><strong id="separatorCount">0</strong><small class="stat-sub">;, ,, (), {}</small></div>
+      <div class="stat-card"><span>Lexical errors</span><strong id="errorCount">0</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / OUTPUT</p><h2>Token table</h2></div>
+        <button class="secondary" id="downloadCsv">Download CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Lexeme</th><th>Token type</th><th>Line</th><th>Column</th><th>Final DFA state</th></tr></thead>
+          <tbody id="tokenRows"><tr><td colspan="6" class="empty">Run the analyzer to see recognized tokens.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <section class="panel">
+        <div class="section-heading"><div><p class="eyebrow">03 / SYMBOL TABLE</p><h2>Identifiers</h2></div></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>#</th><th>Identifier</th><th>First line</th><th>Occurrences</th><th>Positions</th></tr></thead>
+          <tbody id="symbolRows"><tr><td colspan="5" class="empty">No identifiers yet.</td></tr></tbody></table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="section-heading"><div><p class="eyebrow">04 / ERROR REPORT</p><h2>Lexical errors</h2></div></div>
+        <div id="errors" class="messages"><p class="empty">No errors reported.</p></div>
+      </section>
+    </section>
+
+    <section class="panel dfa-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">05 / AUTOMATA</p><h2>DFA diagrams & state transitions</h2></div>
+        <span class="dfa-tag">FORMAL STATE MODELS</span>
+      </div>
+      <p class="explain">These diagrams show the finite-state recognizers used for the supported lexical patterns. The incoming arrow marks the start state; double circles mark accepting states. The scanner applies the corresponding character rules while reading source code from left to right.</p>
+
+      <div class="automata-grid">
+        <article class="dfa-card diagram-card">
+          <h3>1. Identifier DFA</h3>
+          <p>Recognizes identifiers beginning with a letter or underscore, followed by letters, digits or underscores.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 180" role="img" aria-label="Identifier DFA diagram">
+            <defs><marker id="arr-id" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="18" y="91" class="start-label">START</text><path class="edge" marker-end="url(#arr-id)" d="M62 86 L130 86"/>
+            <circle class="state accept" cx="174" cy="86" r="31"/><circle class="inner" cx="174" cy="86" r="25"/><text class="state-text" x="174" y="91">qID</text>
+            <path class="edge" marker-end="url(#arr-id)" d="M174 55 C120 5 228 5 174 55"/><text class="edge-label" x="174" y="17" text-anchor="middle">letter / digit / _</text>
+            <text class="edge-label" x="95" y="69" text-anchor="middle">letter / _</text>
+            <text class="accept-label" x="230" y="91">ACCEPT</text>
+          </svg>
+          <code>q0 --[letter or _]--> qID*</code><code>qID --[letter, digit or _]--> qID*</code>
+        </article>
+
+        <article class="dfa-card diagram-card">
+          <h3>2. Integer & decimal DFA</h3>
+          <p>Accepts integers and decimal values containing at least one digit after the decimal point.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 180" role="img" aria-label="Number DFA diagram">
+            <defs><marker id="arr-num" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="92" class="start-label">START</text><path class="edge" marker-end="url(#arr-num)" d="M58 86 L96 86"/>
+            <circle class="state accept" cx="135" cy="86" r="28"/><circle class="inner" cx="135" cy="86" r="22"/><text class="state-text" x="135" y="91">qINT</text>
+            <circle class="state" cx="285" cy="86" r="28"/><text class="state-text" x="285" y="91">qDOT</text>
+            <circle class="state accept" cx="435" cy="86" r="28"/><circle class="inner" cx="435" cy="86" r="22"/><text class="state-text" x="435" y="91">qDEC</text>
+            <path class="edge" marker-end="url(#arr-num)" d="M135 58 C95 8 175 8 135 58"/><text class="edge-label" x="135" y="15" text-anchor="middle">digit</text>
+            <path class="edge" marker-end="url(#arr-num)" d="M163 86 L255 86"/><text class="edge-label" x="209" y="72" text-anchor="middle">.</text>
+            <path class="edge" marker-end="url(#arr-num)" d="M313 86 L405 86"/><text class="edge-label" x="359" y="72" text-anchor="middle">digit</text>
+            <path class="edge" marker-end="url(#arr-num)" d="M435 58 C395 8 475 8 435 58"/><text class="edge-label" x="435" y="15" text-anchor="middle">digit</text>
+          </svg>
+          <code>q0 --[digit]--> qINT*</code><code>qINT --[digit]--> qINT*</code><code>qINT --[.]--> qDOT --[digit]--> qDEC*</code>
+        </article>
+
+        <article class="dfa-card diagram-card">
+          <h3>3. Relational operator DFA</h3>
+          <p>Recognizes =, ==, !=, &lt;, &lt;=, &gt; and &gt;= using one-character lookahead and longest match.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 225" role="img" aria-label="Relational operator DFA diagram">
+            <defs><marker id="arr-op" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="117" class="start-label">START</text><path class="edge" marker-end="url(#arr-op)" d="M58 112 L105 112"/>
+            <circle class="state" cx="145" cy="112" r="27"/><text class="state-text" x="145" y="117">qOP</text>
+            <path class="edge" marker-end="url(#arr-op)" d="M172 112 L218 112"/><text class="edge-label" x="195" y="98">=</text>
+            <circle class="state accept" cx="252" cy="112" r="29"/><circle class="inner" cx="252" cy="112" r="23"/><text class="state-text" x="252" y="117">q2</text>
+            <text class="edge-label" x="145" y="65" text-anchor="middle">= / ! / &lt; / &gt;</text>
+            <path class="edge" marker-end="url(#arr-op)" d="M145 85 C145 25 252 25 252 82"/>
+            <text class="edge-label" x="305" y="48">qOP accepts =, &lt;, &gt;</text>
+            <text class="edge-label" x="305" y="68">q2 accepts ==, !=, &lt;=, &gt;=</text>
+            <text class="note-svg" x="305" y="132">Operator chosen by</text><text class="note-svg" x="305" y="148">longest valid match.</text>
+          </svg>
+          <code>q0 --[=, &lt;, &gt;, !]--> qOP</code><code>qOP --[=]--> q2*</code><code>qOP itself accepts =, &lt;, &gt;</code>
+        </article>
+
+        <article class="dfa-card diagram-card">
+          <h3>4. Logical operator DFA</h3>
+          <p>Recognizes && and || as two-character logical operators, and ! as logical NOT.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 180" role="img" aria-label="Logical operator DFA diagram">
+            <defs><marker id="arr-log" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="93" class="start-label">START</text><path class="edge" marker-end="url(#arr-log)" d="M58 88 L100 88"/>
+            <circle class="state" cx="140" cy="88" r="27"/><text class="state-text" x="140" y="93">q0</text>
+            <path class="edge" marker-end="url(#arr-log)" d="M167 72 L235 38"/><text class="edge-label" x="195" y="42">&amp;</text>
+            <path class="edge" marker-end="url(#arr-log)" d="M167 88 L235 88"/><text class="edge-label" x="198" y="78">|</text>
+            <path class="edge" marker-end="url(#arr-log)" d="M158 113 L235 143"/><text class="edge-label" x="195" y="137">!</text>
+            <circle class="state" cx="270" cy="35" r="27"/><text class="state-text" x="270" y="40">qAMP</text>
+            <circle class="state" cx="270" cy="88" r="27"/><text class="state-text" x="270" y="93">qPIPE</text>
+            <circle class="state accept" cx="270" cy="145" r="27"/><circle class="inner" cx="270" cy="145" r="21"/><text class="state-text" x="270" y="150">qBANG</text>
+            <path class="edge" marker-end="url(#arr-log)" d="M297 35 L385 35"/><text class="edge-label" x="340" y="22">&amp;</text>
+            <path class="edge" marker-end="url(#arr-log)" d="M297 88 L385 88"/><text class="edge-label" x="340" y="75">|</text>
+            <circle class="state accept" cx="420" cy="35" r="27"/><circle class="inner" cx="420" cy="35" r="21"/><text class="state-text" x="420" y="40">qAND</text>
+            <circle class="state accept" cx="420" cy="88" r="27"/><circle class="inner" cx="420" cy="88" r="21"/><text class="state-text" x="420" y="93">qOR</text>
+          </svg>
+          <code>q0 --[&amp;]--> qAMP --[&amp;]--> qAND*</code><code>q0 --[|]--> qPIPE --[|]--> qOR*</code><code>q0 --[!]--> qBANG*</code>
+        </article>
+        <article class="dfa-card diagram-card">
+          <h3>5. Comment recognizer</h3>
+          <p>After slash, the next character selects a line comment or block comment. Comment contents are skipped.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 190" role="img" aria-label="Comment recognition state diagram">
+            <defs><marker id="arr-com" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="95" class="start-label">START</text><path class="edge" marker-end="url(#arr-com)" d="M58 90 L100 90"/>
+            <circle class="state" cx="138" cy="90" r="27"/><text class="state-text" x="138" y="95">qSLASH</text>
+            <path class="edge" marker-end="url(#arr-com)" d="M165 90 L225 45"/><text class="edge-label" x="190" y="48">//</text>
+            <path class="edge" marker-end="url(#arr-com)" d="M165 90 L225 140"/><text class="edge-label" x="190" y="132">/*</text>
+            <circle class="state accept" cx="275" cy="42" r="28"/><circle class="inner" cx="275" cy="42" r="22"/><text class="state-text" x="275" y="47">qLINE</text>
+            <circle class="state" cx="275" cy="145" r="28"/><text class="state-text" x="275" y="150">qBLOCK</text>
+            <path class="edge" marker-end="url(#arr-com)" d="M303 145 L390 145"/><text class="edge-label" x="345" y="132">*</text>
+            <circle class="state accept" cx="435" cy="145" r="28"/><circle class="inner" cx="435" cy="145" r="22"/><text class="state-text" x="435" y="150">qEND</text>
+            <text class="note-svg" x="320" y="25">qLINE ends at newline</text>
+            <text class="note-svg" x="320" y="88">qBLOCK closes on */</text>
+          </svg>
+          <code>/ + / → line comment until newline</code><code>/ + * → block comment until */</code>
+        </article>
+
+        <article class="dfa-card diagram-card">
+          <h3>6. String literal DFA</h3>
+          <p>Recognizes double-quoted strings and escaped characters. A closing quote is required.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 170" role="img" aria-label="String literal DFA diagram">
+            <defs><marker id="arr-str" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="91" class="start-label">START</text><path class="edge" marker-end="url(#arr-str)" d="M58 85 L100 85"/>
+            <circle class="state" cx="140" cy="85" r="27"/><text class="state-text" x="140" y="90">qOPEN</text>
+            <path class="edge" marker-end="url(#arr-str)" d="M167 85 L250 85"/><text class="edge-label" x="208" y="72">closing "</text>
+            <circle class="state accept" cx="285" cy="85" r="27"/><circle class="inner" cx="285" cy="85" r="21"/><text class="state-text" x="285" y="90">qSTR</text>
+            <path class="edge" marker-end="url(#arr-str)" d="M140 58 C100 5 180 5 140 58"/><text class="edge-label" x="140" y="15" text-anchor="middle">ordinary char</text>
+            <text class="note-svg" x="340" y="78">Backslash enters</text><text class="note-svg" x="340" y="94">escape state qESC,</text><text class="note-svg" x="340" y="110">then returns to qOPEN.</text>
+          </svg>
+          <code>q0 --["]--> qOPEN</code><code>qOPEN --[ordinary char]--> qOPEN</code><code>qOPEN --[\\]--> qESC --[escaped char]--> qOPEN</code><code>qOPEN --["]--> qSTR*</code>
+        </article>
+        <article class="dfa-card diagram-card">
+          <h3>7. Character literal DFA</h3>
+          <p>Recognizes one character (or one escaped character) enclosed in single quotes.</p>
+          <svg class="dfa-svg" viewBox="0 0 520 170" role="img" aria-label="Character literal DFA diagram">
+            <defs><marker id="arr-char" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#76e0c1" stroke-width="1.2"/></marker></defs>
+            <text x="8" y="91" class="start-label">START</text><path class="edge" marker-end="url(#arr-char)" d="M58 85 L100 85"/>
+            <circle class="state" cx="140" cy="85" r="27"/><text class="state-text" x="140" y="90">qOPEN</text>
+            <path class="edge" marker-end="url(#arr-char)" d="M167 85 L250 85"/><text class="edge-label" x="208" y="72">one char</text>
+            <circle class="state" cx="285" cy="85" r="27"/><text class="state-text" x="285" y="90">qCONTENT</text>
+            <path class="edge" marker-end="url(#arr-char)" d="M312 85 L390 85"/><text class="edge-label" x="350" y="72">closing '</text>
+            <circle class="state accept" cx="430" cy="85" r="27"/><circle class="inner" cx="430" cy="85" r="21"/><text class="state-text" x="430" y="90">qACC</text>
+          </svg>
+          <code>q0 --[']--> qOPEN --[one char]--> qCONTENT --[']--> qCHAR*</code><code>Escaped character: qOPEN → qESC → qCONTENT</code>
+        </article>
+      </div>
+
+      <div class="table-wrap dfa-transition-table">
+        <h3>Formal transition summary</h3>
+        <table>
+          <thead><tr><th>Automaton</th><th>Current state</th><th>Input class</th><th>Next state</th><th>Accepting?</th></tr></thead>
+          <tbody>
+            <tr><td>Identifier</td><td>q0</td><td>Letter / underscore</td><td>qID</td><td>No</td></tr>
+            <tr><td>Identifier</td><td>qID</td><td>Letter / digit / underscore</td><td>qID</td><td>Yes</td></tr>
+            <tr><td>Number</td><td>q0</td><td>Digit</td><td>qINT</td><td>No</td></tr>
+            <tr><td>Number</td><td>qINT</td><td>Digit</td><td>qINT</td><td>Yes</td></tr>
+            <tr><td>Number</td><td>qINT</td><td>Decimal point</td><td>qDOT</td><td>No</td></tr>
+            <tr><td>Number</td><td>qDOT</td><td>Digit</td><td>qDEC</td><td>No</td></tr>
+            <tr><td>Number</td><td>qDEC</td><td>Digit</td><td>qDEC</td><td>Yes</td></tr>
+            <tr><td>Relational</td><td>q0</td><td>= / &lt; / &gt;</td><td>qASSIGN / qLT / qGT</td><td>Yes</td></tr>
+            <tr><td>Relational</td><td>qASSIGN / qLT / qGT / qNOT</td><td>=</td><td>qEQ / qLE / qGE / qNE</td><td>Yes</td></tr>
+            <tr><td>Logical</td><td>q0</td><td>&amp; / | / !</td><td>qAMP / qPIPE / qBANG</td><td>qBANG only</td></tr>
+            <tr><td>Logical</td><td>qAMP / qPIPE</td><td>same character</td><td>qAND / qOR</td><td>Yes</td></tr>
+            <tr><td>String</td><td>qOPEN</td><td>Closing quote</td><td>qSTRING</td><td>Yes</td></tr>
+            <tr><td>Character</td><td>qOPEN</td><td>One character</td><td>qCONTENT</td><td>No</td></tr>
+            <tr><td>Character</td><td>qCONTENT</td><td>Closing quote</td><td>qCHAR</td><td>Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="engine-note"><strong>Implementation note:</strong> DFA transition functions and accepting-state sets are defined in JavaScript and reused by the scanner and the interactive trace panel. Missing transitions reject the current input or end token recognition.</div>
+      <div class="trace-box simulator-box" id="dfaSimulator">
+        <div class="trace-heading sim-header">
+          <div>
+            <h3>Interactive Graphical DFA Simulator</h3>
+            <p>Select any of the seven recognizers to generate its formal state diagram, then animate or step through an input lexeme character by character.</p>
+          </div>
+          <span id="simStatusBadge" class="sim-badge ready">READY</span>
+        </div>
+
+        <div class="sim-tabs" id="simTabs" role="tablist" aria-label="Select DFA recognizer">
+          <button type="button" class="sim-tab active" role="tab" aria-selected="true" data-dfa="identifier">1. Identifier</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="number">2. Integer / Decimal</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="relop">3. Relational Operator</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="logical">4. Logical Operator</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="comment">5. Comment</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="string">6. String Literal</button>
+          <button type="button" class="sim-tab" role="tab" aria-selected="false" data-dfa="char">7. Character Literal</button>
+        </div>
+
+        <div class="sim-model-bar">
+          <p id="simDescription" class="sim-description"></p>
+          <div class="sim-presets" id="simPresets" aria-label="Sample inputs"></div>
+        </div>
+
+        <div class="sim-controls">
+          <div class="sim-input-group">
+            <label for="dfaInput" class="sr-only">Lexeme to simulate</label>
+            <input id="dfaInput" type="text" value="total25" aria-label="Lexeme to test" placeholder="Enter a lexeme to simulate">
+          </div>
+          <div class="sim-btn-group">
+            <button type="button" id="simPlayPause" class="primary">▶ Animate</button>
+            <button type="button" id="simPrev" class="secondary" title="Step backward">⏮ Back</button>
+            <button type="button" id="simNext" class="secondary" title="Step forward">⏭ Step</button>
+            <button type="button" id="simReset" class="secondary" title="Reset simulation">↺ Reset</button>
+            <label class="sim-speed-wrap" for="simSpeed">
+              <span>Speed</span>
+              <select id="simSpeed" aria-label="Animation speed">
+                <option value="950">0.5×</option>
+                <option value="550" selected>1×</option>
+                <option value="260">2×</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="sim-canvas-wrap">
+          <svg id="simSvg" class="dfa-svg sim-svg" viewBox="0 0 760 230" role="img" aria-label="Interactive DFA state diagram"></svg>
+          <div class="sim-legend">
+            <span><i class="leg-dot leg-start"></i> Start arrow → q0</span>
+            <span><i class="leg-dot leg-accept"></i> Double circle = Accepting</span>
+            <span><i class="leg-dot leg-active"></i> Active state / edge</span>
+            <span><i class="leg-dot leg-reject"></i> Missing transition / Rejected</span>
+          </div>
+        </div>
+
+        <div class="sim-tape-section">
+          <div class="sim-tape-header">
+            <span class="sim-tape-label">INPUT TAPE (CHARACTER BY CHARACTER)</span>
+            <span id="simStepInfo" class="sim-step-info">Step 0 / 7</span>
+          </div>
+          <div id="simTape" class="sim-tape" aria-label="Character input tape"></div>
+        </div>
+
+        <div id="dfaTrace" class="trace-result sim-readout" aria-live="polite"></div>
+        <div id="simPathTrail" class="sim-path-trail" aria-label="State transition path"></div>
+      </div>
+      <p class="note">Notation: a double circle is an accepting state. The comment recognizer is a two-branch lexical recognizer; the line-comment branch accepts at newline/end-of-input, while a block comment requires the closing delimiter */. The operator recognizer uses maximal munch.</p>
+    </section>
+
+    <footer>Lexical Analyzer using Finite Automata · BCS503 · Assignment 2</footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
